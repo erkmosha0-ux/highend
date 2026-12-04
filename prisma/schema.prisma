@@ -1,0 +1,646 @@
+// HIGHEND CAR PROTECTION — ERP & CRM
+// Prisma schema — 24 models
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ===== 1. User (RBAC) =====
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  role      String   @default("STAFF") // ADMIN | GM | SALES | CASHIER | TECHNICIAN | STAFF
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  employees   Employee[]
+  attendances Attendance[]
+  payslips    Payslip[]
+  commissions Commission[]
+  notifications Notification[]
+  followUps   FollowUpTask[] @relation("FollowUpAssignee")
+  feedbacks   FollowUpFeedback[]
+  auditLogs   AuditLog[]
+  jobsAsTechnician JobOrder[] @relation("JobTechnician")
+  jobsAsSalesRep   JobOrder[] @relation("JobSalesRep")
+  // ── Accounting: payments received by this user (cashier) ──
+  paymentsReceived JobPayment[] @relation("PaymentReceiver")
+}
+
+// ===== 2. Customer =====
+model Customer {
+  id          String   @id @default(cuid())
+  name        String
+  phone       String
+  email       String?
+  nationality String?
+  address     String?
+  tags        String?  // comma-separated
+  source      String?  // WALK_IN | REFERRAL | SOCIAL | RETURNING
+  totalVisits Int      @default(0)
+  totalSpent  Float    @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  vehicles  Vehicle[]
+  jobOrders JobOrder[]
+  followUps FollowUpTask[]
+  feedbacks FollowUpFeedback[]
+  // ── Accounting relations ──
+  ledgerEntries CustomerLedgerEntry[]
+  account       CustomerAccount?
+}
+
+// ===== 3. Vehicle =====
+model Vehicle {
+  id           String   @id @default(cuid())
+  customerId   String
+  make         String
+  model        String
+  year         Int?
+  color        String?
+  licensePlate String?
+  vin          String?
+  mileage      Int?
+  imageUrls    String?  // comma-separated
+  notes        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  customer   Customer   @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  jobOrders  JobOrder[]
+  warranties Warranty[]
+  followUps  FollowUpTask[]
+}
+
+// ===== 4. Service =====
+model Service {
+  id              String   @id @default(cuid())
+  code            String   @unique
+  name            String
+  category        String   @default("WASH") // WASH | PROTECTION | TINTING | POLISH | CHEMICAL
+  defaultPrice    Float    @default(0)
+  estDurationMin  Int      @default(60)
+  warrantyMonths  Int      @default(0)
+  active          Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  boms       ServiceBOM[]
+  jobLines   JobOrderLine[]
+}
+
+// ===== 5. ServiceBOM (Bill of Materials) =====
+model ServiceBOM {
+  id             String  @id @default(cuid())
+  serviceId      String
+  inventoryItemId String
+  quantity       Float
+  unit           String?
+
+  service       Service       @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id])
+}
+
+// ===== 6. InventoryItem =====
+model InventoryItem {
+  id           String   @id @default(cuid())
+  sku          String   @unique
+  name         String
+  category     String   @default("CONSUMABLE") // DIRECT_MATERIAL | CONSUMABLE | RETAIL
+  unit         String   @default("unit")
+  stockQty     Float    @default(0)
+  reorderLevel Float    @default(0)
+  unitCost     Float    @default(0)
+  salePrice    Float    @default(0)
+  supplier     String?
+  location     String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  boms        ServiceBOM[]
+  movements   StockMovement[]
+  purchaseItems PurchaseItem[]
+}
+
+// ===== 7. StockMovement =====
+model StockMovement {
+  id        String   @id @default(cuid())
+  itemId    String
+  type      String   // IN | OUT | ADJUST | RETURN
+  qty       Float
+  refType   String?  // PURCHASE | JOB | ADJUSTMENT | RETURN
+  refId     String?
+  unitCost  Float    @default(0)
+  note      String?
+  createdAt DateTime @default(now())
+
+  inventoryItem InventoryItem @relation(fields: [itemId], references: [id])
+}
+
+// ===== 8. Purchase =====
+model Purchase {
+  id          String   @id @default(cuid())
+  refNo       String
+  supplier    String
+  totalAmount Float    @default(0)
+  note        String?
+  createdAt   DateTime @default(now())
+
+  items PurchaseItem[]
+}
+
+// ===== 9. PurchaseItem =====
+model PurchaseItem {
+  id        String @id @default(cuid())
+  purchaseId String
+  itemId    String
+  qty       Float
+  unitCost  Float
+
+  purchase Purchase       @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  item     InventoryItem  @relation(fields: [itemId], references: [id])
+}
+
+// ===== 10. JobOrder =====
+model JobOrder {
+  id            String   @id @default(cuid())
+  jobNo         String   @unique
+  customerId    String
+  vehicleId     String
+  status        String   @default("PENDING") // PENDING | IN_PROGRESS | COMPLETED | DELIVERED | CANCELLED
+  technicianId  String?
+  salesRepId    String?
+  subtotal      Float    @default(0)
+  discount      Float    @default(0)
+  tax           Float    @default(0)
+  total         Float    @default(0)
+  paymentMethod String?  // CASH | CARD | TRANSFER | WALLET
+  paymentStatus String   @default("UNPAID") // UNPAID | PARTIAL | PAID
+  paidAmount    Float    @default(0)
+  note          String?
+  preServiceScan String? // comma-separated photo URLs
+
+  // ── Review / handover fields ──
+  // When a vehicle is received, the center can schedule a review date
+  // and write notes about what still needs to be done.
+  reviewDate    DateTime?  // موعد المراجعة
+  reviewNotes   String?    // ملاحظات المراجعة (العزل ناقص، الشاشة لسه ما اتعملتش، etc.)
+  reviewDone    Boolean   @default(false) // هل تمت المراجعة
+  reviewDoneAt  DateTime?  // متى تمت المراجعة
+  reviewDoneBy  String?    // من قام بالمراجعة
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  customer  Customer      @relation(fields: [customerId], references: [id])
+  vehicle   Vehicle       @relation(fields: [vehicleId], references: [id])
+  technician User?        @relation("JobTechnician", fields: [technicianId], references: [id])
+  salesRep   User?        @relation("JobSalesRep", fields: [salesRepId], references: [id])
+  lines       JobOrderLine[]
+  warranty    Warranty?
+  followUps   FollowUpTask[]
+  commissions Commission[]
+  // ── Accounting relations ──
+  jobCost     JobCost?
+  payments    JobPayment[]
+}
+
+// ===== 11. JobOrderLine =====
+model JobOrderLine {
+  id                  String @id @default(cuid())
+  jobOrderId          String
+  serviceId           String?
+  description         String
+  qty                 Float    @default(1)
+  unitPrice           Float    @default(0)
+  discount            Float    @default(0)
+  total               Float    @default(0)
+  technicianCommission Float   @default(0)
+  salesCommission     Float    @default(0)
+
+  jobOrder JobOrder @relation(fields: [jobOrderId], references: [id], onDelete: Cascade)
+  service  Service? @relation(fields: [serviceId], references: [id])
+}
+
+// ===== 12. Warranty =====
+model Warranty {
+  id          String   @id @default(cuid())
+  serialNumber String  @unique
+  jobOrderId  String   @unique
+  vehicleId   String
+  serviceType String
+  issuedAt    DateTime @default(now())
+  expiresAt   DateTime
+  terms       String?
+
+  jobOrder JobOrder @relation(fields: [jobOrderId], references: [id], onDelete: Cascade)
+  vehicle  Vehicle  @relation(fields: [vehicleId], references: [id])
+}
+
+// ===== 13. VehicleIntake (use raw SQL for stale client workaround) =====
+model VehicleIntake {
+  id                     String   @id @default(cuid())
+  jobOrderId             String   @unique
+  statementNo            String
+  intakeDate             DateTime @default(now())
+  customerName           String
+  customerPhone          String
+  customerIdNo           String?
+  customerEmail          String?
+  vehicleType            String?
+  vehicleYear            Int?
+  vehicleColor           String?
+  licensePlate           String?
+  vin                    String?
+  odometerKm             Int?
+  fuelLevel              String   @default("HALF") // EMPTY | QUARTER | HALF | THREE_QUARTER | FULL
+  hasSpareTire           Boolean  @default(false)
+  hasJack                Boolean  @default(false)
+  hasDocuments           Boolean  @default(false)
+  hasExtraKey            Boolean  @default(false)
+  hasWarningTriangle     Boolean  @default(false)
+  hasFireExtinguisher    Boolean  @default(false)
+  hasPersonalBelongings  Boolean  @default(false)
+  accessoriesOtherText   String?
+  damagesNotes           String?
+  disclaimerAccepted     Boolean  @default(false)
+  repSignature           String?
+  repName                String?
+  customerSignature      String?
+  customerNameSigned     String?
+  signedAt               DateTime?
+}
+
+// ===== 14. Employee =====
+model Employee {
+  id                String   @id @default(cuid())
+  userId            String?  @unique
+  employeeCode      String   @unique
+  fullName          String
+  role              String   // GM | SALES | CASHIER | TECHNICIAN | STAFF
+  phone             String?
+  email             String?
+  nationalId        String?
+  nationalIdExpiry  DateTime?
+  workPermitExpiry  DateTime?
+  contractExpiry    DateTime?
+  baseSalary        Float    @default(0)
+  hourlyRate        Float    @default(0)
+  overtimeRate      Float    @default(0)
+  hireDate          DateTime @default(now())
+  biometricUid      Int?
+  shiftStart        String?
+  shiftEnd          String?
+  active            Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  user        User?        @relation(fields: [userId], references: [id])
+  attendances Attendance[]
+  advances    Advance[]
+  commissions Commission[]
+  payslips    Payslip[]
+}
+
+// ===== 15. Attendance =====
+model Attendance {
+  id              String   @id @default(cuid())
+  employeeId      String
+  userId          String?
+  checkIn         DateTime
+  checkOut        DateTime?
+  source          String   @default("MANUAL") // BIOMETRIC | MANUAL | WEBHOOK
+  deviceSn        String?
+  lateMinutes     Int      @default(0)
+  overtimeMinutes Int      @default(0)
+  shiftMinutes    Int      @default(0)
+  status          String   @default("PRESENT") // PRESENT | LATE | ABSENT
+  createdAt       DateTime @default(now())
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  user     User?    @relation(fields: [userId], references: [id])
+}
+
+// ===== 16. Advance =====
+model Advance {
+  id         String   @id @default(cuid())
+  employeeId String
+  amount     Float
+  reason     String?
+  date       DateTime @default(now())
+  recovered  Boolean  @default(false)
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+}
+
+// ===== 17. Commission =====
+model Commission {
+  id         String   @id @default(cuid())
+  employeeId String
+  userId     String?
+  jobOrderId String?
+  amount     Float
+  type       String   @default("SALES") // SALES | TECHNICIAN | BONUS
+  date       DateTime @default(now())
+
+  employee Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  user     User?     @relation(fields: [userId], references: [id])
+  jobOrder JobOrder? @relation(fields: [jobOrderId], references: [id])
+}
+
+// ===== 18. Payslip =====
+model Payslip {
+  id                String   @id @default(cuid())
+  employeeId        String
+  userId            String?
+  periodStart       DateTime
+  periodEnd         DateTime
+  baseSalary        Float    @default(0)
+  overtimePay       Float    @default(0)
+  commissions       Float    @default(0)
+  bonuses           Float    @default(0)
+  tardinessPenalty  Float    @default(0)
+  deductions        Float    @default(0)
+  advances          Float    @default(0)
+  absencePenalty    Float    @default(0)
+  netPay            Float    @default(0)
+  status            String   @default("DRAFT") // DRAFT | APPROVED | PAID
+  createdAt         DateTime @default(now())
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  user     User?    @relation(fields: [userId], references: [id])
+}
+
+// ===== 19. FollowUpTask =====
+model FollowUpTask {
+  id            String   @id @default(cuid())
+  customerId    String
+  vehicleId     String?
+  jobOrderId    String?
+  type          String   @default("WARRANTY_CHECK") // WARRANTY_CHECK | MAINTENANCE | FEEDBACK | INACTIVE_REMINDER
+  dueDate       DateTime
+  triggerMonths Int      @default(1) // 1 | 2 | 3
+  assigneeId    String?
+  status        String   @default("PENDING") // PENDING | CONTACTED | CLOSED | SKIPPED
+  priority      String   @default("MEDIUM") // LOW | MEDIUM | HIGH
+  note          String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  customer  Customer           @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  vehicle   Vehicle?           @relation(fields: [vehicleId], references: [id])
+  jobOrder  JobOrder?          @relation(fields: [jobOrderId], references: [id])
+  assignee  User?              @relation("FollowUpAssignee", fields: [assigneeId], references: [id])
+  feedbacks FollowUpFeedback[]
+}
+
+// ===== 20. FollowUpFeedback =====
+model FollowUpFeedback {
+  id           String   @id @default(cuid())
+  taskId       String
+  customerId   String
+  recordedById String?
+  score        Int      @default(5) // 1-5
+  note         String?
+  outcome      String   @default("SATISFIED") // SATISFIED | REBOOKED | COMPLAINT | NO_RESPONSE | LOST
+  nextAction   String?
+  createdAt    DateTime @default(now())
+
+  task      FollowUpTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  customer  Customer     @relation(fields: [customerId], references: [id])
+  recordedBy User?       @relation(fields: [recordedById], references: [id])
+}
+
+// ===== 21. Notification =====
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String?
+  broadcast Boolean  @default(false)
+  title     String
+  message   String
+  category  String   @default("SYSTEM") // LOW_STOCK | FOLLOW_UP | DOC_EXPIRY | BIOMETRIC | SYSTEM
+  severity  String   @default("INFO") // INFO | WARNING | CRITICAL | HIGH
+  link      String?
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id])
+}
+
+// ===== 22. AuditLog =====
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  action    String
+  entity    String
+  entityId  String?
+  detail    String?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id])
+}
+
+// ===== 23. Setting =====
+model Setting {
+  id    String @id @default(cuid())
+  key   String @unique
+  value String
+}
+
+// ===== 24. BiometricDevice =====
+model BiometricDevice {
+  id         String    @id @default(cuid())
+  name       String
+  brand      String    @default("GENERIC") // ZKTECO | HIKVISION | GENERIC
+  serial     String
+  apiEndpoint String?
+  apiKey     String?
+  pushMode   String    @default("WEBHOOK") // WEBHOOK | POLL | REST
+  lastSyncAt DateTime?
+  active     Boolean   @default(true)
+  createdAt  DateTime  @default(now())
+}
+
+// ============================================================
+// ===== ACCOUNTING MODULE =====
+// ============================================================
+// Tracks the FULL cost & revenue of each car (JobOrder):
+//   - Materials consumed (from inventory)
+//   - Commissions paid (technician + sales)
+//   - Extra expenses (subcontractors, consumables, transport...)
+//   - Payments received, split by method:
+//       INSTAPAY | WALLET | CASH | CARD
+//       CARD branches: BEEMOB | FAWRY | AWWAL
+// ============================================================
+
+// ===== 25. JobCost — التكلفة الكلية لأمر العمل =====
+model JobCost {
+  id            String   @id @default(cuid())
+  jobOrderId    String   @unique
+  // تكلفة المواد المستهلكة (تحسب من StockMovement أو تدخل يدوي)
+  materialsCost Float    @default(0)
+  // عمولة الفني
+  technicianCommission Float @default(0)
+  // عمولة المبيعات
+  salesCommission       Float @default(0)
+  // عمولة الوكالة (للخدمات اللي بتشترى من وكيل)
+  dealershipCommission  Float @default(0)
+  // مصاريف إضافية (مقاولين، نقل، استهلاكيات)
+  extraExpenses  Float    @default(0)
+  // إجمالي التكلفة = materials + commissions + extra
+  totalCost     Float    @default(0)
+  // إجمالي البيع (من JobOrder.total)
+  totalRevenue  Float    @default(0)
+  // صافي الربح = revenue - totalCost
+  netProfit     Float    @default(0)
+  // هامش الربح %
+  profitMargin  Float    @default(0)
+  notes         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  jobOrder JobOrder @relation(fields: [jobOrderId], references: [id], onDelete: Cascade)
+  expenses JobExpense[]
+}
+
+// ===== 26. JobExpense — بند مصروف إضافي =====
+model JobExpense {
+  id          String   @id @default(cuid())
+  jobCostId   String
+  description String
+  amount      Float    @default(0)
+  category    String   @default("OTHER") // SUBCONTRACTOR | TRANSPORT | CONSUMABLE | OTHER
+  createdAt   DateTime @default(now())
+
+  jobCost JobCost @relation(fields: [jobCostId], references: [id], onDelete: Cascade)
+}
+
+// ===== 27. JobPayment — دفعة واحدة بطريقة دفع محددة =====
+// العميل ممكن يدفع على دفعات وكل دفعة بطريقة مختلفة.
+model JobPayment {
+  id          String   @id @default(cuid())
+  jobOrderId  String
+  // CASH | WALLET | INSTAPAY | CARD
+  method      String
+  // للـ CARD فقط: BEEMOB | FAWRY | AWWAL (بي موب / فوري / أو)
+  cardType    String?
+  // المبلغ المدفوع بهذه الطريقة
+  amount      Float
+  // مرجع المعاملة (رقم العملية من إنستا باي / الفيزا / إيصال النقدي)
+  reference   String?
+  // تاريخ الاستلام الفعلي (ممكن يختلف عن تاريخ الإنشاء)
+  paidAt      DateTime @default(now())
+  // المستلم (الكاشير)
+  receivedById String?
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  jobOrder  JobOrder @relation(fields: [jobOrderId], references: [id], onDelete: Cascade)
+  receivedBy User?   @relation("PaymentReceiver", fields: [receivedById], references: [id])
+}
+
+// ===== 28. CustomerLedgerEntry — حركة حساب العميل =====
+// كل عملية على حساب العميل (مبيعات، دفعات، مرتجعات، تسويات).
+model CustomerLedgerEntry {
+  id          String   @id @default(cuid())
+  customerId  String
+  // نوع الحركة
+  type        String   // SALES | PAYMENT | REFUND | ADJUSTMENT | OPENING
+  // الدائن (مديونية جديدة على العميل) — مثلاً قيمة أمر عمل
+  debit       Float    @default(0)
+  // المدين (دفع من العميل / خصم) — مثلاً دفعة نقدي
+  credit      Float    @default(0)
+  // الرصيد بعد الحركة (running balance)
+  balance     Float    @default(0)
+  // مرجع (رقم أمر العمل / رقم الدفعة / ملاحظات)
+  reference   String?
+  description String?
+  // طريقة الدفع (للحركات من نوع PAYMENT)
+  paymentMethod String?
+  paymentId   String?
+  createdAt   DateTime @default(now())
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+}
+
+// ===== 29. CustomerAccount — ملخص حساب العميل =====
+// رصيد العميل الحالي + إجماليات (للعرض السريع في صفحة العميل).
+model CustomerAccount {
+  id          String   @id @default(cuid())
+  customerId  String   @unique
+  // الرصيد الحالي (موجب = العميل ليه فلوس، سالب = العميل علينا)
+  // في العرف المصري: موجب = العميل مدين لينا (لزم يدفع)
+  balance     Float    @default(0)
+  // إجمالي المبيعات للعميل (قيمة كل الأوامر)
+  totalSales  Float    @default(0)
+  // إجمالي المدفوعات من العميل
+  totalPaid   Float    @default(0)
+  // إجمالي المرتجعات / الخصومات
+  totalRefund Float    @default(0)
+  // حد الائتمان (لو العميل بيعمل على الحساب)
+  creditLimit Float    @default(0)
+  updatedAt   DateTime @updatedAt
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+}
+
+// ============================================================
+// ===== TREASURY MODULE (الخزائن) =====
+// ============================================================
+// تتبّع رصيد كل طريقة دفع (خزنة):
+//   نقدي | محفظة (1, 2...) | إنستا باي | تحويل بنكي | فيزا (بي موب/فوري/أو)
+// الرصيد = افتتاحي + داخل − خارج
+//   - داخل (IN): مدفوعات مستلمة (من JobPayment تلقائياً)
+//   - خارج (OUT): مصاريف مدفوعة / سحب / مرتجعات
+//   - افتتاحي (OPENING): رصيد بداية المدة
+// ============================================================
+
+// ===== 30. Treasury — خزنة واحدة لطريقة دفع =====
+model Treasury {
+  id              String   @id @default(cuid())
+  // CASH | WALLET | INSTAPAY | CARD | BANK_TRANSFER
+  method          String
+  // الاسم المعروض: نقدي، محفظة، إنستا باي، بطاقة، تحويل بنكي
+  label           String
+  // رقم الموبايل (للمحافظ)
+  phone           String?
+  // نوع الفيزا (للـ CARD): BEEMOB | FAWRY | AWWAL
+  cardType        String?
+  // رصيد افتتاحي (بداية المدة)
+  openingBalance  Float    @default(0)
+  // تاريخ بدء الحساب (محسوب من)
+  sinceDate       DateTime @default(now())
+  // ترتيب العرض
+  sortOrder       Int      @default(0)
+  active          Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  entries TreasuryEntry[]
+}
+
+// ===== 31. TreasuryEntry — حركة في خزنة =====
+model TreasuryEntry {
+  id          String   @id @default(cuid())
+  treasuryId  String
+  // OPENING | IN | OUT
+  type        String
+  amount      Float    @default(0)
+  // مرجع (paymentId / jobOrderId / expenseId)
+  reference   String?
+  description String?
+  entryDate   DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  treasury Treasury @relation(fields: [treasuryId], references: [id], onDelete: Cascade)
+}

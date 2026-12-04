@@ -1,0 +1,346 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-inter);
+  --font-arabic: var(--font-arabic);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-he-orange: var(--he-orange);
+  --color-he-olive: var(--he-olive);
+  --color-he-olive-dark: var(--he-olive-dark);
+  --color-he-olive-light: var(--he-olive-light);
+  --color-he-cream: var(--he-cream);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+:root {
+  --radius: 0.75rem;
+
+  /* HE Brand — تصميم المرجع erp.sundspeak.com */
+  --he-orange: #2b3674;
+  --he-olive: #2b3674;
+  --he-olive-dark: #172136;
+  --he-olive-light: #8fa3c8;
+  --he-cream: #fffbeb;
+
+  --background: #f1f4fb;
+  --foreground: #172136;
+  --card: #FFFFFF;
+  --card-foreground: #172136;
+  --popover: #FFFFFF;
+  --popover-foreground: #172136;
+  --primary: #2b3674;
+  --primary-foreground: #FFFFFF;
+  --secondary: #eaedf7;
+  --secondary-foreground: #2b3674;
+  --muted: #eef1f8;
+  --muted-foreground: #5c6f8a;
+  --accent: #e8ecf7;
+  --accent-foreground: #2b3674;
+  --destructive: #c70036;
+  --border: #e2e6f0;
+  --input: #d8deed;
+  --ring: #2b3674;
+
+  --chart-1: #2b3674;
+  --chart-2: #007a55;
+  --chart-3: #c70036;
+  --chart-4: #5c6f8a;
+  --chart-5: #8fa3c8;
+
+  --sidebar: #FFFFFF;
+  --sidebar-foreground: #172136;
+  --sidebar-primary: #2b3674;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #eef1f8;
+  --sidebar-accent-foreground: #2b3674;
+  --sidebar-border: #e2e6f0;
+  --sidebar-ring: #2b3674;
+}
+
+.dark {
+  --background: #000000;
+  --foreground: #FFFFFF;
+  --card: #0A0A0A;
+  --card-foreground: #FFFFFF;
+  --popover: #0A0A0A;
+  --popover-foreground: #FFFFFF;
+  --primary: #FFFFFF;
+  --primary-foreground: #000000;
+  --secondary: #1A1A1A;
+  --secondary-foreground: #FFFFFF;
+  --muted: #1A1A1A;
+  --muted-foreground: #A3A3A3;
+  --accent: #262626;
+  --accent-foreground: #FFFFFF;
+  --destructive: #FFFFFF;
+  --border: #262626;
+  --input: #262626;
+  --ring: #FFFFFF;
+
+  --chart-1: #FFFFFF;
+  --chart-2: #A3A3A3;
+  --chart-3: #737373;
+  --chart-4: #525252;
+  --chart-5: #404040;
+
+  --sidebar: #000000;
+  --sidebar-foreground: #FFFFFF;
+  --sidebar-primary: #FFFFFF;
+  --sidebar-primary-foreground: #000000;
+  --sidebar-accent: #1A1A1A;
+  --sidebar-accent-foreground: #FFFFFF;
+  --sidebar-border: #262626;
+  --sidebar-ring: #FFFFFF;
+}
+
+* {
+  border-color: var(--border);
+}
+
+html, body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
+
+/* ============== تصميم المرجع (ملون) ==============
+   النظام كله بيتبع ألوان erp.sundspeak.com — مفيش فلتر أبيض وأسود */
+
+/* RTL / LTR font switching */
+html[lang="ar"] body {
+  font-family: var(--font-arabic), var(--font-sans);
+}
+html[dir="rtl"] {
+  direction: rtl;
+}
+html[dir="ltr"] {
+  direction: ltr;
+}
+
+/* Flip chevron-style icons in RTL */
+html[dir="rtl"] .flip-rtl {
+  transform: scaleX(-1);
+}
+
+/* ============== GLOBAL WATERMARK ============== */
+.he-watermark {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image: url('/he-logo.jpeg');
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 480px;
+  opacity: 0.04;
+}
+.dark .he-watermark {
+  opacity: 0.05;
+  filter: invert(1);
+}
+
+/* Custom scrollbar */
+.max-h-96::-webkit-scrollbar,
+.custom-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.max-h-96::-webkit-scrollbar-track,
+.custom-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.max-h-96::-webkit-scrollbar-thumb,
+.custom-scroll::-webkit-scrollbar-thumb {
+  background: var(--muted-foreground);
+  border-radius: 4px;
+  opacity: 0.4;
+}
+.max-h-96::-webkit-scrollbar-thumb:hover,
+.custom-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--primary);
+}
+
+/* KPI card hover */
+.kpi-card {
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+.kpi-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 24px -8px rgba(43, 54, 116, 0.25);
+}
+
+/* Status badge variants */
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .125rem .5rem;
+  border-radius: 999px;
+  font-size: .7rem;
+  font-weight: 600;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+.status-PENDING    { background: #FEF3C7; color: #92400E; border-color: #FDE68A; }
+.status-IN_PROGRESS{ background: #DBEAFE; color: #1E40AF; border-color: #BFDBFE; }
+.status-COMPLETED  { background: #D1FAE5; color: #065F46; border-color: #A7F3D0; }
+.status-DELIVERED  { background: #E0E7FF; color: #3730A3; border-color: #C7D2FE; }
+.status-CANCELLED  { background: #FEE2E2; color: #991B1B; border-color: #FECACA; }
+.status-UNPAID     { background: #FEE2E2; color: #991B1B; border-color: #FECACA; }
+.status-PARTIAL    { background: #FEF3C7; color: #92400E; border-color: #FDE68A; }
+.status-PAID       { background: #D1FAE5; color: #065F46; border-color: #A7F3D0; }
+.status-PRESENT    { background: #D1FAE5; color: #065F46; border-color: #A7F3D0; }
+.status-LATE       { background: #FEF3C7; color: #92400E; border-color: #FDE68A; }
+.status-ABSENT     { background: #FEE2E2; color: #991B1B; border-color: #FECACA; }
+.status-DRAFT      { background: #F3F4F6; color: #374151; border-color: #E5E7EB; }
+.status-APPROVED   { background: #DBEAFE; color: #1E40AF; border-color: #BFDBFE; }
+.status-CONTACTED  { background: #DBEAFE; color: #1E40AF; border-color: #BFDBFE; }
+.status-CLOSED     { background: #D1FAE5; color: #065F46; border-color: #A7F3D0; }
+.status-SKIPPED    { background: #F3F4F6; color: #374151; border-color: #E5E7EB; }
+.dark .status-PENDING    { background: #422F0A; color: #FDE68A; border-color: #92400E; }
+.dark .status-IN_PROGRESS{ background: #1E3A5F; color: #BFDBFE; border-color: #1E40AF; }
+.dark .status-COMPLETED  { background: #064E3B; color: #A7F3D0; border-color: #065F46; }
+.dark .status-DELIVERED  { background: #312E81; color: #C7D2FE; border-color: #3730A3; }
+.dark .status-CANCELLED  { background: #5F1414; color: #FECACA; border-color: #991B1B; }
+
+/* ============== PRINT STYLES ============== */
+@media print {
+  .he-watermark { display: none !important; }
+  .no-print, .no-print * { display: none !important; }
+  body { background: white !important; }
+  .print-area {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    padding: 0;
+  }
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+}
+
+/* Lightbox */
+.lightbox-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.9);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Signature canvas */
+.signature-canvas {
+  border: 2px dashed var(--border);
+  border-radius: var(--radius);
+  background: var(--background);
+  touch-action: none;
+  cursor: crosshair;
+}
+
+/* Fuel gauge */
+.fuel-gauge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.fuel-bar {
+  width: 28px;
+  height: 14px;
+  border: 1.5px solid var(--he-olive);
+  border-radius: 2px;
+  position: relative;
+  overflow: hidden;
+}
+.fuel-bar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to right, var(--he-orange), #FFD580);
+  width: var(--fuel-percent, 0%);
+  transition: width .25s ease;
+}
+
+/* Toast */
+[data-sonner-toast] {
+  font-family: inherit !important;
+}
+
+/* Animations */
+@keyframes pulse-soft {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .55; }
+}
+.animate-pulse-soft { animation: pulse-soft 1.6s ease-in-out infinite; }
+
+/* Sidebar nav active link */
+.nav-link {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  padding: .55rem .75rem;
+  border-radius: .5rem;
+  color: var(--sidebar-foreground);
+  font-size: .875rem;
+  font-weight: 500;
+  transition: all .12s ease;
+  cursor: pointer;
+}
+.nav-link:hover {
+  background: var(--sidebar-accent);
+  color: var(--he-orange);
+}
+.nav-link.active {
+  background: var(--he-orange);
+  color: #FFFFFF;
+}
+.nav-link.active svg {
+  color: #FFFFFF;
+}
+.nav-group-label {
+  font-size: .65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: var(--muted-foreground);
+  padding: .5rem .75rem .25rem;
+  margin-top: .5rem;
+}
