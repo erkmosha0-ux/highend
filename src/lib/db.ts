@@ -15,20 +15,23 @@ const globalForPrisma = globalThis as unknown as {
 }
 
 function createPrismaClient(): PrismaClient {
-  const url = process.env.DATABASE_URL ?? ''
-  const isTurso = url.startsWith('libsql://') || url.startsWith('libsql:')
+  // Vercel + Turso integration بيحط الرابط في TURSO_DATABASE_URL
+  const url = process.env.TURSO_DATABASE_URL || process.env.DATABASE_URL || ''
+  const isTurso = url.startsWith('libsql:')
 
   if (isTurso) {
-    // وضع الإنتاج: Turso عبر libSQL adapter
+    // الـ schema (provider = sqlite) بيطلب DATABASE_URL يبدأ بـ file:
+    // مع الـ adapter الاتصال الفعلي بيروح لـ Turso، فالقيمة دي مجرد placeholder.
+    if (!process.env.DATABASE_URL?.startsWith('file:')) {
+      process.env.DATABASE_URL = 'file:/tmp/unused.db'
+    }
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { PrismaLibSql } = require('@prisma/adapter-libsql')
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { createClient } = require('@libsql/client')
-    const libsql = createClient({
+    const mod = require('@prisma/adapter-libsql')
+    const LibSqlAdapter = mod.PrismaLibSQL ?? mod.PrismaLibSql
+    const adapter = new LibSqlAdapter({
       url,
       authToken: process.env.TURSO_AUTH_TOKEN ?? undefined,
     })
-    const adapter = new PrismaLibSql(libsql)
     return new PrismaClient({ adapter, log: [] })
   }
 
